@@ -1,0 +1,73 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from redis.asyncio import Redis
+
+from app.db.postgres import get_session
+from app.db.redis import get_redis
+from app.schemas.books import BookResult, BookSearchResponse
+from app.services.book_search import search_google_books
+from app.services.cache import get_cached, set_cached
+from app.db.repositories import BookRepository
+
+
+router = APIRouter(prefix="/api/v1/books", tags=["books"])
+SEARCH_CACHE_TTL = 600      # 10 minutes
+
+
+@router.get("/search", response_model=BookSearchResponse)
+async def search_books(
+        q: str = Query(..., min_length=2, description="Search query"),
+        redis: Redis = Depends(get_redis)
+):
+    cache_key = f"search:{q.lower().strip()}"
+
+    cached_result = await get_cached(redis, cache_key)
+    if cached_result:
+        return BookSearchResponse(
+            results=[BookResult(**r) for r in cached_result],
+            total=len(cached_result),
+            query=q
+        )
+
+    # search Google Books API
+    results = await search_google_books(q)
+
+    if not results:
+        return BookSearchResponse(
+            results=[],
+            total=0,
+            query=q
+        )
+
+    await set_cached(redis, cache_key, [r.model_dump() for r in results], ttl_seconds=SEARCH_CACHE_TTL)
+    return BookSearchResponse(results=results, total=len(results), query=q)
+
+
+@router.get("/{book_id}", response_model=BookResult)
+async def get_book(
+        book_id: str,
+        session: AsyncSession = Depends(get_session)
+):
+    book_repo = BookRepository(session)
+    book = await book_repo.get_by_id(book_id)
+
+    if not book:
+        book = await book_repo.get_by_volume_id(book_id)
+
+    if book:
+        return BookResult(
+            id=book.id,
+            google_volume_id=book.google_volume_id,
+            title=book.title,
+            author=book.author,
+            description=None,  # not stored in DB, only returned from search
+            thumbnail_url=book.cover_url,
+            published_date=book.published_date,
+            page_count=book.page_count,
+        )
+
+    results = await search_google_books(f"isbn:{book_id}")
+    if not results:
+        return HTTPException(status_code=404, detail="Book not found")
+
+    return await book_repo.upsert(results[0])

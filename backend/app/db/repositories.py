@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
+from app.schemas.books import BookResult
 from app.db.models import Book, VectorizationJob, VectorizationStatus
 
 
@@ -18,24 +19,40 @@ class BookRepository:
         )
         return result.scalar_one_or_none()
 
-    async def upsert(self, book_data: dict) -> Book:
+    async def get_by_volume_id(self, google_volume_id: str) -> Optional[Book]:
+        result = await self.session.execute(
+            select(Book).where(Book.google_volume_id == google_volume_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def upsert(self, book_data: BookResult) -> Book:
+        data = {
+            "id": book_data.id,
+            "google_volume_id": book_data.google_volume_id,
+            "title": book_data.title,
+            "author": book_data.author,
+            "cover_url": book_data.thumbnail_url,  # map thumbnail_url → cover_url
+            "page_count": book_data.page_count,
+            "published_date": book_data.published_date,
+        }
+
         smt = (
             insert(Book)
-            .values(**book_data)
+            .values(**data)
             .on_conflict_do_update(
                 index_elements=["id"],
                 set_={
-                    "title": book_data.get("title"),
-                    "author": book_data.get("author"),
-                    "cover_url": book_data.get("cover_url"),
-                    "page_count": book_data.get("page_count"),
-                    "published_date": book_data.get("published_date")
+                    "title": data["title"],
+                    "author": data["author"],
+                    "cover_url": data["cover_url"],
+                    "page_count": data["page_count"],
+                    "published_date": data["published_date"],
                 }
             )
         )
         await self.session.execute(smt)
         await self.session.commit()
-        return await self.get_by_id(book_data["id"])
+        return await self.get_by_id(data["id"])
 
 
 class JobRepository:
