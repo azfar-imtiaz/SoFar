@@ -2,8 +2,8 @@
 set -e
 
 if [ "$COMMAND" = "worker" ]; then
-    echo "Starting Celery worker..."
-    exec uv run celery -A app.workers.celery_app worker --loglevel=info
+    echo "Starting ARQ worker..."
+    exec uv run arq app.workers.arq_worker.WorkerSettings
 else
     echo "Running database migrations..."
     uv run alembic upgrade head

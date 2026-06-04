@@ -13,6 +13,7 @@ def utcnow() -> datetime:
 
 
 class VectorizationStatus(str, enum.Enum):
+    not_created = "not_created"
     pending = "pending"
     processing = "processing"
     complete = "complete"

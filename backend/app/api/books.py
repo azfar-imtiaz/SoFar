@@ -5,7 +5,7 @@ from redis.asyncio import Redis
 from app.db.postgres import get_session
 from app.db.redis import get_redis
 from app.schemas.books import BookResult, BookSearchResponse
-from app.services.book_search import search_google_books
+from app.services.book_search import search_google_books, fetch_google_book_by_id
 from app.services.cache import get_cached, set_cached
 from app.db.repositories import BookRepository
 
@@ -53,6 +53,10 @@ async def get_book(
 
     if not book:
         book = await book_repo.get_by_volume_id(book_id)
+        if book:
+            print("Book found by volume ID!")
+    else:
+        print("Book found by book ID!")
 
     if book:
         return BookResult(
@@ -66,8 +70,8 @@ async def get_book(
             page_count=book.page_count,
         )
 
-    results = await search_google_books(f"isbn:{book_id}")
-    if not results:
-        return HTTPException(status_code=404, detail="Book not found")
+    parsed = await fetch_google_book_by_id(book_id)
+    if not parsed:
+        raise HTTPException(status_code=404, detail="Book not found")
 
-    return await book_repo.upsert(results[0])
+    return await book_repo.upsert(parsed)

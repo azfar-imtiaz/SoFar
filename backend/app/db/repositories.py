@@ -68,7 +68,7 @@ class JobRepository:
     async def get_latest_for_book(self, book_id: str) -> Optional[VectorizationJob]:
         result = await self.session.execute(
             select(VectorizationJob)
-            .where(VectorizationJob.id == book_id)
+            .where(VectorizationJob.book_id == book_id)
             .order_by(VectorizationJob.created_at.desc())
             .limit(1)
         )
