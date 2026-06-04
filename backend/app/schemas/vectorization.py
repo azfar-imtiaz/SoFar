@@ -1,6 +1,13 @@
+from enum import Enum
 from pydantic import BaseModel
 
-from app.db.models import VectorizationStatus
+
+class VectorizationStatus(str, Enum):
+    not_created = "not_created"
+    pending = "pending"
+    processing = "processing"
+    complete = "complete"
+    failed = "failed"
 
 
 class VectorizeResponse(BaseModel):

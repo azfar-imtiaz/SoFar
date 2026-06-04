@@ -6,8 +6,7 @@ from redis.asyncio import Redis
 from app.db.postgres import get_session
 from app.db.redis import get_redis
 from app.db.repositories import BookRepository, JobRepository
-from app.db.models import VectorizationStatus
-from app.schemas.vectorization import VectorizeResponse, StatusResponse
+from app.schemas.vectorization import VectorizeResponse, StatusResponse, VectorizationStatus
 
 router = APIRouter(prefix="/api/v1/books", tags=["vectorization"])
 STATUS_CACHE_TTL = 60   # 1 minute

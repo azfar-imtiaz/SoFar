@@ -1,4 +1,3 @@
-import enum
 import uuid
 from datetime import datetime, timezone
 
@@ -6,18 +5,11 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.postgres import Base
+from app.schemas.vectorization import VectorizationStatus
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
-
-
-class VectorizationStatus(str, enum.Enum):
-    not_created = "not_created"
-    pending = "pending"
-    processing = "processing"
-    complete = "complete"
-    failed = "failed"
 
 
 class Book(Base):

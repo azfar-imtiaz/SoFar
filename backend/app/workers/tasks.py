@@ -1,6 +1,6 @@
 import asyncio
 
-from app.db.models import VectorizationStatus
+from app.schemas.vectorization import VectorizationStatus
 from app.db.postgres import AsyncSessionLocal
 from app.db.redis import get_redis
 from app.db.repositories import JobRepository
