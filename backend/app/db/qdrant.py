@@ -1,5 +1,6 @@
+from typing import List
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import Distance, VectorParams, PointStruct
 
 from app.config import settings
 
@@ -33,6 +34,17 @@ async def ensure_collection() -> None:
         print(f"Qdrant collection already exists: {COLLECTION_NAME}")
 
     await client.close()
+
+
+async def upsert(points: List[PointStruct]):
+    client = get_qdrant_client()
+    try:
+        await client.upsert(
+            collection_name=COLLECTION_NAME,
+            points=points
+        )
+    finally:
+        await client.close()
 
 
 async def check_qdrant() -> bool:

@@ -4,6 +4,7 @@ from app.schemas.vectorization import VectorizationStatus
 from app.db.postgres import AsyncSessionLocal
 from app.db.redis import get_redis
 from app.db.repositories import JobRepository
+from app.services.vectorization import run_vectorization_pipeline
 
 
 async def vectorize_book(ctx: dict, job_id: str, book_id: str, book_title: str, book_author: str):
@@ -38,10 +39,13 @@ async def _vectorize_book_async(job_id: str, book_id: str, book_title: str, book
     try:
         await _update_job_status(job_id, book_id, "processing")
 
-        # Stub — replace with real pipeline in step 6
-        await asyncio.sleep(5)
+        chapter_count = await run_vectorization_pipeline(
+            book_id=book_id,
+            book_title=book_title,
+            author_name=book_author
+        )
 
-        await _update_job_status(job_id, book_id, "complete")
+        await _update_job_status(job_id, book_id, "complete", chapter_count=chapter_count)
 
     except Exception as e:
         await _update_job_status(job_id, book_id, "failed", error_message=str(e))
