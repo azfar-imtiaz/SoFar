@@ -80,7 +80,14 @@ Write 400-600 words. Do not include any preamble like "Chapter {chapter_number} 
         )
     )
 
-    return response.text.strip()
+    text = "".join(
+        part.text
+        for part in response.candidates[0].content.parts
+        if part.text and not getattr(part, "thought", False)
+    )
+    if not text:
+        raise ValueError(f"Empty response from Gemini for chapter {chapter_number} of '{title}'")
+    return text.strip()
 
 
 async def stream_answer(

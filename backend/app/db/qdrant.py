@@ -79,6 +79,19 @@ async def retrieve_relevant_chunks(
     return [hit.payload["text"] for hit in results]
 
 
+async def delete_by_book_id(book_id: str) -> None:
+    client = get_qdrant_client()
+    try:
+        await client.delete(
+            collection_name=COLLECTION_NAME,
+            points_selector=Filter(
+                must=[FieldCondition(key="book_id", match=MatchValue(value=book_id))]
+            )
+        )
+    finally:
+        await client.close()
+
+
 async def check_qdrant() -> bool:
     try:
         client = get_qdrant_client()

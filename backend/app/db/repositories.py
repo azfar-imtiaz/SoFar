@@ -54,6 +54,14 @@ class BookRepository:
         await self.session.commit()
         return await self.get_by_id(data["id"])
 
+    async def delete(self, book_id: str) -> bool:
+        book = await self.get_by_id(book_id)
+        if not book:
+            return False
+        await self.session.delete(book)
+        await self.session.commit()
+        return True
+
 
 class JobRepository:
     def __init__(self, session: AsyncSession):

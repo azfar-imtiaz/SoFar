@@ -8,6 +8,7 @@ from app.schemas.books import BookResult, BookSearchResponse
 from app.services.book_search import search_google_books, fetch_google_book_by_id
 from app.services.cache import get_cached, set_cached
 from app.db.repositories import BookRepository
+from app.db.qdrant import delete_by_book_id
 
 
 router = APIRouter(prefix="/api/v1/books", tags=["books"])
@@ -75,3 +76,17 @@ async def get_book(
         raise HTTPException(status_code=404, detail="Book not found")
 
     return await book_repo.upsert(parsed)
+
+
+@router.delete("/{book_id}", status_code=204)
+async def delete_book(
+        book_id: str,
+        session: AsyncSession = Depends(get_session)
+):
+    book_repo = BookRepository(session)
+    book = await book_repo.get_by_id(book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    await delete_by_book_id(book_id)
+    await book_repo.delete(book_id)
