@@ -10,6 +10,7 @@ from app.db.qdrant import ensure_collection
 from app.api.health import router as health_router
 from app.api.books import router as books_router
 from app.api.vectorization import router as vectorization_router
+from app.api.query import router as query_router
 
 
 @asynccontextmanager
@@ -41,3 +42,4 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(books_router)
 app.include_router(vectorization_router)
+app.include_router(query_router)

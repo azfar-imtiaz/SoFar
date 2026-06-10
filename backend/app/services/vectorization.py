@@ -24,10 +24,16 @@ async def run_vectorization_pipeline(book_id: str, book_title: str, author_name:
     chapter_count = await get_chapter_count(book_title, author_name)
     print(f"[{book_title}] - Chapter count: {chapter_count}")
 
-    # get chapter rewordings in parallel
+    # get chapter rewordings in parallel, capped at 10 concurrent requests to avoid rate limiting
     print(f"[{book_title}] - Fetching chapter rewordings in parallel...")
+    semaphore = asyncio.Semaphore(10)
+
+    async def get_rewording_with_semaphore(chapter_num: int) -> str:
+        async with semaphore:
+            return await get_chapter_rewording(book_title, author_name, chapter_num)
+
     rewording_tasks = [
-        get_chapter_rewording(book_title, author_name, chapter_num)
+        get_rewording_with_semaphore(chapter_num)
         for chapter_num in range(1, chapter_count + 1)
     ]
     reworded_chapters = await asyncio.gather(*rewording_tasks)

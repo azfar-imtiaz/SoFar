@@ -1,6 +1,6 @@
 from typing import List
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct
+from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, Range
 
 from app.config import settings
 
@@ -45,6 +45,38 @@ async def upsert(points: List[PointStruct]):
         )
     finally:
         await client.close()
+
+
+async def retrieve_relevant_chunks(
+        book_id: str,
+        chapter_number_limit: int,
+        question_vector: List[float],
+        top_k: int = 5
+) -> List[str]:
+    """Retrieve relevant chunks against the question up to the specified chapter number."""
+    client = get_qdrant_client()
+    try:
+        results = await client.search(
+            collection_name=COLLECTION_NAME,
+            query_vector=question_vector,
+            query_filter=Filter(
+                must=[
+                    FieldCondition(
+                        key="book_id",
+                        match=MatchValue(value=book_id),
+                    ),
+                    FieldCondition(
+                        key="chapter_number",
+                        range=Range(gte=1, lte=chapter_number_limit),
+                    )
+                ]
+            ),
+            limit=top_k
+        )
+    finally:
+        await client.close()
+
+    return [hit.payload["text"] for hit in results]
 
 
 async def check_qdrant() -> bool:

@@ -2,6 +2,7 @@ import re
 import json
 from google import genai
 from google.genai import types
+from collections.abc import AsyncGenerator
 
 from app.config import settings
 
@@ -75,8 +76,55 @@ Write 400-600 words. Do not include any preamble like "Chapter {chapter_number} 
         config=types.GenerateContentConfig(
             temperature=0.3,
             max_output_tokens=2048,
-            thinking_config=types.ThinkingConfig(thinking_budget=0)
+            thinking_config=types.ThinkingConfig(thinking_budget=1024)
         )
     )
 
     return response.text.strip()
+
+
+async def stream_answer(
+        book_title: str,
+        chapter_number_limit: int,
+        context: str,
+        question: str
+) -> AsyncGenerator[str, None]:
+    """
+    Stream an answer from Gemini API, based on retrieved chapter chunks against the given question.
+    Yields text as it arrives.
+    :param book_title: Title of the book
+    :param chapter_number_limit: The chapter number up till which to look for relevant chunks for the question
+    :param context: The relevant chunks selected against the given question
+    :param question: The question asked by the user
+    :return: Streamed answer
+    """
+    client = genai.Client(api_key=settings.google_api_key)
+
+    prompt = f"""You are a literary assistant helping a reader understand a book.
+
+Book: "{book_title}"
+The reader has read up to and including Chapter {chapter_number_limit}.
+
+The following are excerpts from chapter summaries covering chapters 1 through {chapter_number_limit}:
+
+{context}
+
+---
+
+Using only the information in the excerpts above, answer this question:
+{question}
+
+If the answer is not contained in the excerpts, say so clearly rather than guessing.
+Do not reveal any information beyond what is covered in the excerpts."""
+
+    async for chunk in await client.aio.models.generate_content_stream(
+        model=MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.3,
+            max_output_tokens=1024,
+            thinking_config=types.ThinkingConfig(thinking_budget=0)
+        )
+    ):
+        if chunk.text:
+            yield chunk.text

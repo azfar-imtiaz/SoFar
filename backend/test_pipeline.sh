@@ -1,7 +1,7 @@
 #!/bin/bash
 
 BASE_URL="http://localhost:8000/api/v1"
-QUERY="the pearl"
+QUERY="A Game of Thrones"
 POLL_INTERVAL=5
 
 echo "=== Step 1: Searching for '$QUERY' ==="
