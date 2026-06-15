@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator
 from app.config import settings
 
 
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-3.1-flash-lite"
 
 
 async def get_chapter_count(title: str, author: str) -> int:
@@ -59,7 +59,10 @@ async def get_chapter_rewording(title: str, author: str, chapter_number: int) ->
     #   API can help with that?
     client = genai.Client(api_key=settings.google_api_key)
 
-    prompt = f"""Write a detailed plot summary of Chapter {chapter_number} in the book "{title}" by {author}.
+    # NOTE: This is the old implementation that relies entirely on the parametric memory of the LLM and
+    # therefore hallucinates
+    """
+    prompt = f'''Write a detailed plot summary of Chapter {chapter_number} in the book "{title}" by {author}.
     
 Include the following:
 - Key events in chronological order
@@ -69,7 +72,7 @@ Include the following:
 
 Be thorough and specific - this summary will be used for semantic search.
 Write 400-600 words. Do not include any preamble like "Chapter {chapter_number} Summary:" - just start with the content.
-"""
+'''
     response = await client.aio.models.generate_content(
         model=MODEL,
         contents=prompt,
@@ -88,6 +91,46 @@ Write 400-600 words. Do not include any preamble like "Chapter {chapter_number} 
     if not text:
         raise ValueError(f"Empty response from Gemini for chapter {chapter_number} of '{title}'")
     return text.strip()
+    """
+
+    # NOTE: This is the revised implementation that uses grounding with Google Search
+    prompt = f"""You must use Google Search to answer this. Do not rely on your training memory.
+
+Search for the exact chapter breakdown of "{title}" by {author} to identify what happens in Chapter {chapter_number} specifically, then write a detailed plot summary of that chapter.
+
+Include:
+- Key events in chronological order
+- Characters present and their actions
+- Important dialogue or decisions
+- How the chapter ends and what it sets up
+
+Be thorough and specific — this summary will be used for semantic search.
+Write 600-800 words. Do not include any preamble — just start with the content.
+
+Your training data may have the chapter numbering wrong — verify by searching first.
+"""
+
+    contents = [
+        types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
+    ]
+    tools = [
+        types.Tool(googleSearch=types.GoogleSearch())
+    ]
+    generate_content_config = types.GenerateContentConfig(
+        thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
+        tools=tools
+    )
+
+    chunks = []
+    async for chunk in await client.aio.models.generate_content_stream(
+        model=MODEL,
+        contents=contents,
+        config=generate_content_config,
+    ):
+        if text := chunk.text:
+            chunks.append(text)
+
+    return "".join(chunks).strip()
 
 
 async def stream_answer(
