@@ -74,6 +74,8 @@ services:
 
   notebook:
     image: jupyter/minimal-notebook:latest
+    profiles:
+      - notebook
     ports:
       - "8888:8888"
     volumes:
