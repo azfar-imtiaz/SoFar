@@ -81,17 +81,17 @@ async def get_vectorization_status(
     job = await job_repo.get_latest_for_book(book_id)
 
     if not job:
-        response = VectorizeResponse(
+        response = StatusResponse(
             book_id=book_id,
-            # TODO: This should be not_created or something instead
             status=VectorizationStatus.not_created,
         )
     else:
-        response = VectorizeResponse(
+        response = StatusResponse(
             job_id=job.id,
             book_id=book_id,
             status=job.status,
-            message=str(job.error_message)
+            chapter_count=job.chapter_count,
+            error_message=job.error_message,
         )
 
     # cache the result

@@ -1,10 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from redis.asyncio import Redis
 
 from app.db.postgres import get_session
 from app.db.redis import get_redis
+from app.db.models import Book, VectorizationJob
 from app.schemas.books import BookResult, BookSearchResponse
+from app.schemas.vectorization import VectorizationStatus
 from app.services.book_search import search_google_books, fetch_google_book_by_id
 from app.services.cache import get_cached, set_cached
 from app.db.repositories import BookRepository
@@ -42,6 +45,31 @@ async def search_books(
 
     await set_cached(redis, cache_key, [r.model_dump() for r in results], ttl_seconds=SEARCH_CACHE_TTL)
     return BookSearchResponse(results=results, total=len(results), query=q)
+
+
+@router.get("/vectorized", response_model=list[BookResult])
+async def list_vectorized_books(
+        session: AsyncSession = Depends(get_session),
+):
+    result = await session.execute(
+        select(Book)
+        .join(VectorizationJob, VectorizationJob.book_id == Book.id)
+        .where(VectorizationJob.status == VectorizationStatus.complete)
+        .distinct()
+    )
+    books = result.scalars().all()
+    return [
+        BookResult(
+            id=b.id,
+            google_volume_id=b.google_volume_id,
+            title=b.title,
+            author=b.author,
+            thumbnail_url=b.cover_url,
+            published_date=b.published_date,
+            page_count=b.page_count,
+        )
+        for b in books
+    ]
 
 
 @router.get("/{book_id}", response_model=BookResult)
