@@ -104,8 +104,11 @@ Include:
 - Important dialogue or decisions
 - How the chapter ends and what it sets up
 
+Do not:
+- Return the summary in markdown format
+
 Be thorough and specific — this summary will be used for semantic search.
-Write 600-800 words. Do not include any preamble — just start with the content.
+Write 400-600 words. Do not include any preamble — just start with the content.
 
 Your training data may have the chapter numbering wrong — verify by searching first.
 """
@@ -150,28 +153,30 @@ async def stream_answer(
     """
     client = genai.Client(api_key=settings.google_api_key)
 
-    prompt = f"""You are a literary assistant helping a reader understand a book.
+    prompt = f"""You're a friend who has read "{book_title}". The person you're chatting 
+with has read up to and including Chapter {chapter_number_limit}.
 
-Book: "{book_title}"
-The reader has read up to and including Chapter {chapter_number_limit}.
-
-The following are excerpts from chapter summaries covering chapters 1 through {chapter_number_limit}:
+The following are chapter summaries covering chapters 1 through {chapter_number_limit}:
 
 {context}
 
 ---
 
-Using only the information in the excerpts above, answer this question:
+ Based on what's covered in those chapters, answer this question like you're mid-conversation:
 {question}
 
-If the answer is not contained in the excerpts, say so clearly rather than guessing.
-Do not reveal any information beyond what is covered in the excerpts."""
+While responding, keep the following factors in mind:
+- You don't want to give your friend any spoilers. Answer their question based on the chapter till which they have read
+- If your friend asks about something that hasn't happened, or hasn't happened yet, state so plainly. Don't make things up
+- Do not say anything like you have read up to this exact chapter in the book
+- Do not ask your friend any question in your response
+"""
 
     async for chunk in await client.aio.models.generate_content_stream(
         model=MODEL,
         contents=prompt,
         config=types.GenerateContentConfig(
-            temperature=0.3,
+            temperature=0.4,
             max_output_tokens=1024,
             thinking_config=types.ThinkingConfig(thinking_budget=0)
         )
